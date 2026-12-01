@@ -1,0 +1,1173 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Laboratorio TFC">
+<meta name="theme-color" content="#2B5186">
+<title>Laboratorio visual · Teorema Fundamental del Cálculo</title>
+<meta name="description" content="Laboratorio interactivo del Teorema Fundamental del Cálculo: acumular (integrar) y medir el cambio (derivar).">
+<style>
+:root{
+  /* Misma paleta que las láminas: azul = f / acumular, cobre = F, V, G, verde = pendientes */
+  --azul:#2B5186; --cobre:#A9531F; --verde:#2E7D4F; --agua:#D3ECF5; --borde:#536472; --muro:#C4CBD0;
+  --alerta:#B3261E; --bg:#F3F5F6; --ink:#1C2733; --line:#D5DBE0; --grid:#ECEFF2;
+  --serif:"Latin Modern Roman","CMU Serif","Times New Roman",Times,serif;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:16px;overflow:hidden;-webkit-font-smoothing:antialiased}
+i,.m{font-family:var(--serif);font-style:italic;font-weight:400}
+.azul{color:var(--azul)} .cobre{color:var(--cobre)} .verde{color:var(--verde)} .alerta{color:var(--alerta)} .gris{color:var(--borde)}
+
+/* ---------- barra superior (como la cabecera Warsaw de las láminas) ---------- */
+header.topbar{flex:0 0 auto;display:flex;align-items:center;gap:18px;padding:0 16px;min-height:54px;flex-wrap:wrap;
+  background:linear-gradient(180deg,#34609b 0%,var(--azul) 55%,#22426e 100%);color:#fff;box-shadow:0 1px 0 rgba(0,0,0,.15)}
+.brand{font-weight:600;font-size:15px;letter-spacing:.06em;text-transform:uppercase;opacity:.92;white-space:nowrap}
+.tabs{display:flex;gap:4px;flex-wrap:wrap}
+.tabs a{color:#fff;text-decoration:none;padding:7px 12px 7px 9px;border-radius:6px;font-size:15.5px;opacity:.78;white-space:nowrap;display:flex;align-items:center;gap:7px}
+.tabs a b{display:inline-grid;place-items:center;width:21px;height:21px;border-radius:50%;background:rgba(255,255,255,.18);font-size:12.5px}
+.tabs a:hover{opacity:1;background:rgba(255,255,255,.08)}
+.tabs a.on{opacity:1;background:rgba(255,255,255,.17)}
+.tabs a.on b{background:#fff;color:var(--azul)}
+.spacer{flex:1}
+.picker{display:flex;align-items:center;gap:6px;font-size:17px;white-space:nowrap}
+.picker i{color:#fff}
+.picker select{font-size:15.5px;padding:4px 8px;border-radius:6px;border:0;background:#fff;color:var(--ink);font-family:var(--sans);cursor:pointer}
+.iconbtn{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:6px;width:34px;height:32px;font-size:17px;cursor:pointer}
+.iconbtn:hover{background:rgba(255,255,255,.25)}
+
+/* ---------- secciones: una exploración por pantalla ---------- */
+main{flex:1 1 auto;position:relative;min-height:0}
+section.expl{position:absolute;inset:0;display:none;flex-direction:column;gap:10px;padding:12px 20px 12px}
+section.expl.active{display:flex}
+.sec-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex:0 0 auto}
+.kicker{font-size:12.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--cobre);font-weight:650}
+.sec-head h1{margin:3px 0 0;font-size:25px;font-weight:600;line-height:1.3}
+.sec-head h1.fml{font-family:var(--serif);font-weight:400;font-size:29px}
+.sec-head h1.fml .h1sub{font-family:var(--sans)}
+.h1sub{font-size:17px;font-weight:400;color:var(--borde);margin-left:10px}
+.hintbtn{font:inherit;font-size:14.5px;padding:6px 12px;border:1px solid var(--line);background:#fff;border-radius:6px;cursor:pointer;color:var(--borde);white-space:nowrap}
+.hintbtn:hover{border-color:var(--borde)}
+
+.stage{flex:1 1 auto;min-height:0;display:grid;gap:10px;position:relative}
+.stage.stack{grid-template-rows:minmax(0,1fr) minmax(0,1fr)}
+.stage.split{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.stage.s2{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;grid-template-areas:"main lupa" "main tabla"}
+.stage.s2 [data-p="main"]{grid-area:main} .stage.s2 [data-p="lupa"]{grid-area:lupa} .stage.s2 .tabla{grid-area:tabla}
+.panel{position:relative;background:#fff;border:1px solid var(--line);border-radius:8px;min-height:0;min-width:0;overflow:hidden}
+.panel svg{position:absolute;inset:0;width:100%;height:100%;display:block;user-select:none;-webkit-user-select:none}
+.panel.drag{cursor:ew-resize;touch-action:none}
+
+/* ---------- controles y lecturas ---------- */
+.bottom{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px 18px;flex-wrap:wrap}
+.controls{display:flex;align-items:center;flex-wrap:wrap;gap:10px 18px}
+.ctl{display:flex;align-items:center;gap:8px;font-size:15.5px}
+.ctl label{font-family:var(--serif);font-style:italic;font-size:20px;min-width:.9em;text-align:right}
+.ctl input[type=range]{width:160px;accent-color:var(--azul)}
+.ctl output{font-variant-numeric:tabular-nums;min-width:4.4em;font-weight:600}
+.chk{display:flex;align-items:center;gap:6px;font-size:15.5px;cursor:pointer;user-select:none}
+.chk input{width:17px;height:17px;accent-color:var(--azul)}
+.btn{font:inherit;font-size:15px;padding:6px 13px;border:1px solid #c5ced6;background:#fff;border-radius:6px;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--borde)}
+.btn.primary{background:var(--azul);border-color:var(--azul);color:#fff;font-weight:600;min-width:118px}
+.btn.primary.playing{background:#fff;color:var(--azul)}
+.seg{display:inline-flex;border:1px solid #c5ced6;border-radius:6px;overflow:hidden}
+.seg button{border:0;background:#fff;padding:6px 10px;font:inherit;font-size:15px;cursor:pointer;color:var(--ink)}
+.seg button+button{border-left:1px solid #c5ced6}
+.seg button.on{background:var(--cobre);color:#fff}
+.readouts{display:flex;gap:6px 24px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 16px;flex-wrap:wrap}
+.ro{display:flex;flex-direction:column;line-height:1.15}
+.ro .lab{font-size:13.5px;color:var(--borde)}
+.ro .lab i{font-size:15px}
+.ro .val{font-size:24px;font-weight:650;font-variant-numeric:tabular-nums}
+.ro .note{font-size:11.5px;color:var(--borde)}
+.ro.big{flex-direction:row;align-items:center;gap:10px}
+.ro.big .val{font-size:27px}
+.u{font-size:12px;color:var(--borde)}
+
+/* ---------- notación matemática en HTML ---------- */
+.frac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;line-height:1.12;margin:0 .12em;font-family:var(--serif)}
+.frac>span:first-child{border-bottom:1.4px solid currentColor;padding:0 .2em .06em}
+.frac>span:last-child{padding-top:.06em}
+.int{display:inline-block;position:relative;font-family:var(--serif);font-style:normal;font-weight:400;padding-right:.62em;margin:0 .08em;vertical-align:-.22em;line-height:1}
+.int .s{font-size:1.5em;line-height:1}
+.int .up,.int .lo{position:absolute;font-size:.62em;font-style:italic;line-height:1}
+.int .up{top:-.32em;right:0}
+.int .lo{bottom:-.3em;right:.42em}
+.int .lims{display:inline-flex;flex-direction:column;justify-content:space-between;font-size:.55em;line-height:1;font-style:italic;height:2.3em;margin-left:.04em;margin-right:.12em}
+
+/* ---------- tabla de la exploración 2 ---------- */
+.tabla{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 14px 6px;font-variant-numeric:tabular-nums;min-width:0}
+.tabla table{width:100%;border-collapse:collapse;font-size:15.5px}
+.tabla caption{caption-side:top;text-align:left;font-size:13.5px;color:var(--borde);padding-bottom:4px}
+.tabla th{font-weight:600;color:var(--borde);font-size:13.5px;text-align:right;padding:2px 8px;border-bottom:1px solid var(--line)}
+.tabla td{text-align:right;padding:2px 8px}
+.tabla th:first-child,.tabla td:first-child{text-align:left}
+.tabla tr.cur td{background:#F6EEE8}
+.tabla tfoot td{border-top:1px solid var(--line);font-weight:650;color:var(--azul);padding-top:4px}
+
+/* ---------- popovers ---------- */
+.hints{position:absolute;top:8px;right:8px;z-index:5;max-width:460px;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 10px 28px rgba(0,0,0,.13);padding:10px 18px 10px 14px;display:none;font-size:15px;line-height:1.45}
+.hints.open{display:block}
+.hints ol{margin:4px 0;padding-left:20px}
+.hints li{margin:4px 0}
+.hints .t{font-weight:600;color:var(--cobre);font-size:13px;letter-spacing:.06em;text-transform:uppercase}
+.alertbox{flex:1 1 420px;background:#fff;border:1.5px solid var(--alerta);border-radius:8px;padding:6px 14px;font-size:14.5px;display:none;line-height:1.38}
+.alertbox.on{display:block}
+#help{position:fixed;inset:0;background:rgba(20,30,40,.45);display:none;place-items:center;z-index:50}
+#help.on{display:grid}
+#help .card{background:#fff;border-radius:10px;padding:18px 24px;max-width:620px;width:92%;font-size:15.5px;line-height:1.5;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+#help h2{margin:0 0 8px;font-size:19px}
+#help h3{margin:14px 0 4px;font-size:14px;letter-spacing:.06em;text-transform:uppercase;color:var(--cobre)}
+#help table{border-collapse:collapse}
+#help td{padding:2px 12px 2px 0;vertical-align:top}
+kbd{font-family:var(--sans);font-size:13px;border:1px solid #c5ced6;border-bottom-width:2px;border-radius:4px;padding:0 6px;background:#f7f8f9}
+#help code{font-size:13.5px;background:#f2f4f6;padding:1px 5px;border-radius:4px}
+
+/* ---------- SVG ---------- */
+svg text{font-family:var(--sans);font-size:14px;fill:var(--ink)}
+svg .v{font-family:var(--serif);font-style:italic;font-weight:400;font-size:1.12em}
+svg .tick{font-size:13px;fill:#6b7884}
+svg .ttl{font-size:16.5px;font-weight:400}
+svg .mk{font-size:18px}
+svg .lbl{font-size:15px}
+svg .lblb{font-size:16px;font-weight:650}
+svg .halo{paint-order:stroke;stroke:#fff;stroke-width:4.5px;stroke-linejoin:round}
+svg .grid{stroke:var(--grid);stroke-width:1}
+svg .axis{stroke:#8f9ba6;stroke-width:1}
+svg .axis0{stroke:#6c7a87;stroke-width:1.4}
+svg .cursor{stroke:var(--borde);stroke-width:1.4;stroke-dasharray:5 4}
+svg .guide{stroke:var(--borde);stroke-width:1.1;stroke-dasharray:4 3}
+svg .zline{stroke:var(--borde);stroke-width:1.1;stroke-dasharray:2 4;opacity:.8}
+svg .fC{stroke:var(--azul);stroke-width:3;fill:none;stroke-linejoin:round}
+svg .FC{stroke:var(--cobre);stroke-width:3.2;fill:none;stroke-linejoin:round}
+svg .FCg{stroke:var(--cobre);stroke-width:2;fill:none;opacity:.22}
+svg .Gfam{stroke:var(--cobre);stroke-width:1.6;fill:none;opacity:.2}
+
+/* deslizadores propios: pulgar grande, cómodo con el dedo o el lápiz */
+input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;height:30px;cursor:pointer}
+input[type=range]:disabled{opacity:.4;cursor:default}
+input[type=range]::-webkit-slider-runnable-track{height:5px;background:#c9d3dc;border-radius:3px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;margin-top:-7.5px;border-radius:50%;background:var(--azul);border:2px solid #fff;box-shadow:0 0 0 1px var(--azul)}
+input[type=range]::-moz-range-track{height:5px;background:#c9d3dc;border-radius:3px}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--azul);border:2px solid #fff;box-shadow:0 0 0 1px var(--azul)}
+@media (pointer:coarse){
+  input[type=range]{height:40px}
+  input[type=range]::-webkit-slider-thumb{width:30px;height:30px;margin-top:-12.5px}
+  input[type=range]::-moz-range-thumb{width:28px;height:28px}
+  .btn,.seg button,.hintbtn{min-height:44px;padding:8px 16px}
+  .chk input{width:24px;height:24px}
+  .tabs a{padding:11px 14px}
+  .iconbtn{width:42px;height:40px}
+  .picker select{font-size:16px;padding:7px 10px}
+}
+@media (max-width:1150px){ .brand{display:none} header.topbar{gap:10px} .tabs a{padding:9px 10px 9px 8px !important} .picker select{max-width:190px} }
+@media (max-width:900px){
+  body{overflow:auto} main{min-height:900px}
+  .stage.s2{grid-template-columns:1fr;grid-template-rows:minmax(260px,1fr) 220px auto;grid-template-areas:"main" "lupa" "tabla"}
+  .stage.split{grid-template-columns:1fr;grid-template-rows:1fr 1fr}
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">Laboratorio TFC</div>
+  <nav class="tabs" id="tabs">
+    <a href="#s1" data-sec="s1"><b>1</b>Acumular</a>
+    <a href="#s2" data-sec="s2"><b>2</b>Tasa de cambio</a>
+    <a href="#s3" data-sec="s3"><b>3</b>Altura y pendiente</a>
+    <a href="#s4" data-sec="s4"><b>4</b>Barrow</a>
+  </nav>
+  <div class="spacer"></div>
+  <label class="picker"><span><i>f</i>(<i>t</i>) =</span>
+    <select id="funcSel" title="Función f para todas las exploraciones">
+      <option value="x2">t²</option>
+      <option value="sen">sen t</option>
+      <option value="cos">cos t</option>
+      <option value="exp">eᵗ − 1</option>
+      <option value="cub">t³ − t</option>
+      <option value="escalon">escalón: salta en t = 1</option>
+    </select>
+  </label>
+  <button class="iconbtn" id="fsBtn" title="Pantalla completa (F)">⛶</button>
+  <button class="iconbtn" id="helpBtn" title="Ayuda y atajos (?)">?</button>
+</header>
+
+<main>
+
+<!-- =================================================================== -->
+<section class="expl" id="s1">
+  <div class="sec-head">
+    <div>
+      <div class="kicker">Exploración 1 · Acumular</div>
+      <h1 class="fml"><i>F</i>(<i>x</i>) = <span class="int"><span class="s">∫</span><span class="up">x</span><span class="lo">a</span></span><i>f</i>(<i>t</i>)&#8239;<i>dt</i></h1>
+    </div>
+    <button class="hintbtn">Para explorar</button>
+  </div>
+  <div class="stage split">
+    <div class="panel drag" data-p="top"></div>
+    <div class="panel drag" data-p="bot"></div>
+    <div class="hints"><div class="t">Para explorar</div><ol>
+      <li>Pulsa <b>▶ Acumular</b>: <i>F</i> suma el área donde <i>f</i> &gt; 0 y la resta donde <i>f</i> &lt; 0.</li>
+      <li>Activa las sumas de Riemann y aumenta <i>n</i>: ¿a qué se acerca Σ <i>f</i>(<i>t<sub>i</sub></i>)Δ<i>t</i>?</li>
+      <li>Mueve <i>a</i>: ¿cambia la forma de <i>F</i> o solo se desplaza?</li>
+      <li>Con sen <i>t</i>: ¿dónde es máxima <i>F</i>? ¿Cuánto vale <i>f</i> allí?</li>
+    </ol></div>
+  </div>
+  <div class="bottom">
+    <div class="controls">
+      <div class="ctl"><label>x</label><input type="range" data-k="x"><output data-o="x"></output></div>
+      <div class="ctl"><label>a</label><input type="range" data-k="a"><output data-o="a"></output></div>
+      <label class="chk"><input type="checkbox" data-k="riem">Sumas de Riemann</label>
+      <div class="ctl" data-show="riem"><label>n</label><input type="range" data-k="ni" style="width:120px"><output data-o="n"></output></div>
+      <button class="btn primary" data-act="play" data-label="▶ Acumular" title="Animar (Espacio)">▶ Acumular</button>
+      <button class="btn" data-act="reset" title="Valores iniciales (R)">↺</button>
+    </div>
+    <div class="readouts">
+      <div class="ro"><span class="lab"><i>F</i>(<i>x</i>) <span class="u" data-u="F"></span></span><span class="val cobre" data-r="F"></span></div>
+      <div class="ro" data-show="riem"><span class="lab">Σ <i>f</i>(<i>t<sub>i</sub></i>)&#8239;Δ<i>t</i> <span class="u" data-u="F"></span></span><span class="val azul" data-r="S"></span></div>
+      <div class="ro"><span class="lab"><i>f</i>(<i>x</i>) <span class="u" data-u="f"></span></span><span class="val azul" data-r="f"></span></div>
+    </div>
+  </div>
+</section>
+
+<!-- =================================================================== -->
+<section class="expl" id="s2">
+  <div class="sec-head">
+    <div>
+      <div class="kicker">Exploración 2 · Parte I</div>
+      <h1>Tasa de cambio de <i>F</i>: ¿a dónde va <span class="frac"><span><i>F</i>(<i>x</i>+<i>h</i>) − <i>F</i>(<i>x</i>)</span><span><i>h</i></span></span> cuando <i>h</i> → 0?</h1>
+    </div>
+    <button class="hintbtn">Para explorar</button>
+  </div>
+  <div class="stage s2">
+    <div class="panel" data-p="main"></div>
+    <div class="panel" data-p="lupa"></div>
+    <div class="tabla" data-r="tabla"></div>
+    <div class="hints"><div class="t">Para explorar</div><ol>
+      <li>Antes de pulsar <b>▶</b>: ¿a qué número crees que se acerca el cociente?</li>
+      <li>La franja cobre es <i>F</i>(<i>x</i>+<i>h</i>) − <i>F</i>(<i>x</i>); el rectángulo es <i>h</i>·<i>f</i>(<i>x</i>). En la lupa, ¿por qué se parecen cada vez más? ¿Qué propiedad de <i>f</i> lo garantiza?</li>
+      <li>Cambia el signo de <i>h</i>: ¿el cociente se acerca al mismo número?</li>
+      <li>Activa la banda ε: ¿qué tan pequeño debe ser |<i>h</i>|? Eso es la demostración.</li>
+      <li>Elige la función escalón (menú <i>f</i>(<i>t</i>)) con <i>x</i> = 1: compara <i>h</i> &gt; 0 con <i>h</i> &lt; 0. ¿Existe <i>F</i>′(1)?</li>
+    </ol></div>
+  </div>
+  <div class="bottom">
+    <div class="controls">
+      <div class="ctl"><label>x</label><input type="range" data-k="x"><output data-o="x"></output></div>
+      <div class="ctl"><label>|h|</label><input type="range" data-k="u" min="0" max="1" step="0.001" title="Escala logarítmica"><output data-o="h"></output></div>
+      <div class="seg" title="Signo de h"><button data-act="pos">h &gt; 0</button><button data-act="neg">h &lt; 0</button></div>
+      <button class="btn primary" data-act="play" data-label="▶ h → 0" title="Animar (Espacio)">▶ h → 0</button>
+      <button class="btn" data-act="reset" title="Valores de la lámina (R)">↺</button>
+      <label class="chk"><input type="checkbox" data-k="eps">Banda ε</label>
+      <div class="ctl" data-show="eps"><label>ε</label><input type="range" data-k="ei" min="0" max="1" step="0.005" style="width:110px"><output data-o="eps"></output></div>
+    </div>
+    <div class="readouts">
+      <div class="ro big"><span class="frac" style="font-size:17px"><span><i>F</i>(<i>x</i>+<i>h</i>) − <i>F</i>(<i>x</i>)</span><span><i>h</i></span></span><span style="font-size:22px">=</span><span class="val verde" data-r="q"></span></div>
+      <div class="ro"><span class="lab"><i>f</i>(<i>x</i>) <span class="u" data-u="f"></span></span><span class="val azul" data-r="f"></span></div>
+      <div class="ro"><span class="lab">diferencia</span><span class="val gris" data-r="d" style="font-size:20px"></span></div>
+    </div>
+  </div>
+</section>
+
+<!-- =================================================================== -->
+<section class="expl" id="s3">
+  <div class="sec-head">
+    <div>
+      <div class="kicker">Exploración 3 · Parte I</div>
+      <h1>La altura de <i>f</i> en <i>x</i> es la pendiente de <i>F</i> en <i>x</i></h1>
+    </div>
+    <button class="hintbtn">Para explorar</button>
+  </div>
+  <div class="stage split">
+    <div class="panel drag" data-p="top"></div>
+    <div class="panel drag" data-p="bot"></div>
+    <div class="hints"><div class="t">Para explorar</div><ol>
+      <li>Arrastra sobre la gráfica (o pulsa <b>▶</b>): compara la altura de <i>f</i> con la pendiente de <i>F</i>.</li>
+      <li>¿Dónde tiene <i>F</i> tangente horizontal? ¿Es siempre un máximo o un mínimo? (prueba <i>t</i>²)</li>
+      <li>Con <i>t</i>³ − <i>t</i>: ¿dónde tiene <i>F</i> mínimos y máximos? ¿Qué hace el signo de <i>f</i> allí?</li>
+      <li>Con la función escalón, pon <i>x</i> = 1: ¿qué le pasa a la gráfica de <i>F</i>?</li>
+    </ol></div>
+  </div>
+  <div class="bottom">
+    <div class="controls">
+      <div class="ctl"><label>x</label><input type="range" data-k="x" style="width:240px"><output data-o="x"></output></div>
+      <button class="btn primary" data-act="play" data-label="▶ Recorrer" title="Animar (Espacio)">▶ Recorrer</button>
+      <button class="btn" data-act="reset" title="Valores iniciales (R)">↺</button>
+      <label class="chk"><input type="checkbox" data-k="sig"><span>Signo de <i>f</i> ↔ crecimiento de <i>F</i></span></label>
+    </div>
+    <div class="readouts">
+      <div class="ro"><span class="lab">altura <i>f</i>(<i>x</i>) <span class="u" data-u="f"></span></span><span class="val azul" data-r="f"></span></div>
+      <div class="ro"><span class="lab">pendiente de <i>F</i> en <i>x</i> <span class="u" data-u="f"></span></span><span class="val verde" data-r="s"></span><span class="note">medida sobre la gráfica de <i>F</i></span></div>
+    </div>
+  </div>
+</section>
+
+<!-- =================================================================== -->
+<section class="expl" id="s4">
+  <div class="sec-head">
+    <div>
+      <div class="kicker">Exploración 4 · Parte II (Regla de Barrow)</div>
+      <h1 class="fml"><span class="int"><span class="s">∫</span><span class="up">b</span><span class="lo">a</span></span><i>f</i>(<i>t</i>)&#8239;<i>dt</i> = <i>G</i>(<i>b</i>) − <i>G</i>(<i>a</i>)<span class="h1sub">para cualquier antiderivada <i>G</i> de <i>f</i></span></h1>
+    </div>
+    <button class="hintbtn">Para explorar</button>
+  </div>
+  <div class="stage split">
+    <div class="panel drag" data-p="left"></div>
+    <div class="panel" data-p="right"></div>
+
+    <div class="hints"><div class="t">Para explorar</div><ol>
+      <li>Mueve <i>C</i>: ¿cambia el salto <i>G</i>(<i>b</i>) − <i>G</i>(<i>a</i>)? ¿Por qué?</li>
+      <li>Pulsa <b>▶</b>: ¿a qué se acercan las sumas de Riemann? Barrow cambia un límite de sumas por una resta.</li>
+      <li>Con sen <i>t</i>, <i>a</i> = 0: compara <i>b</i> = π con <i>b</i> = 2π. ¿Por qué da 0 la segunda?</li>
+      <li>Activa la trampa: ¿por qué sale un número negativo si <i>f</i> &gt; 0?</li>
+    </ol></div>
+  </div>
+  <div class="bottom">
+    <div class="controls">
+      <div class="ctl"><label>a</label><input type="range" data-k="a" style="width:115px"><output data-o="a"></output></div>
+      <div class="ctl"><label>b</label><input type="range" data-k="b" style="width:115px"><output data-o="b"></output></div>
+      <div class="ctl"><label>C</label><input type="range" data-k="C" style="width:95px"><output data-o="C"></output></div>
+      <div class="ctl"><label>n</label><input type="range" data-k="ni" style="width:95px"><output data-o="n" style="min-width:2.4em"></output></div>
+      <button class="btn primary" data-act="play" data-label="▶ n → ∞" title="Animar (Espacio)">▶ n → ∞</button>
+      <button class="btn" data-act="reset" title="Valores iniciales (R)">↺</button>
+      <label class="chk"><input type="checkbox" data-k="trap"><span>Trampa: ∫<sub>−1</sub><sup>1</sup>&#8239;<i>dt</i>/<i>t</i>²</span></label>
+    </div>
+    <div class="readouts">
+      <div class="ro"><span class="lab">Σ <i>f</i>(<i>t<sub>i</sub></i>*)&#8239;Δ<i>t</i>, punto medio <span class="u" data-u="F"></span></span><span class="val azul" data-r="S"></span></div>
+      <div class="ro"><span class="lab"><i>G</i>(<i>b</i>) − <i>G</i>(<i>a</i>) <span class="u" data-u="F"></span></span><span class="val cobre" data-r="D"></span></div>
+      <div class="ro"><span class="lab">diferencia</span><span class="val gris" data-r="d" style="font-size:20px"></span></div>
+    </div>
+    <div class="alertbox" data-r="alert"><b class="alerta">¿Qué está pasando?</b> <i>f</i>(<i>t</i>) = 1/<i>t</i>² es positiva, pero <i>G</i>(1) − <i>G</i>(−1) = −2 es negativo.
+      Aumenta <i>n</i> y observa las dos gráficas.</div>
+  </div>
+</section>
+
+</main>
+
+<div id="help"><div class="card">
+  <h2>Laboratorio del Teorema Fundamental del Cálculo</h2>
+  <h3>Teclado</h3>
+  <table>
+    <tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> · <kbd>←</kbd> <kbd>→</kbd></td><td>cambiar de exploración</td></tr>
+    <tr><td><kbd>Espacio</kbd></td><td>animar / pausar</td></tr>
+    <tr><td><kbd>R</kbd></td><td>volver a los valores iniciales (los de las láminas)</td></tr>
+    <tr><td><kbd>F</kbd></td><td>pantalla completa</td></tr>
+    <tr><td><kbd>?</kbd> · <kbd>Esc</kbd></td><td>abrir / cerrar esta ayuda</td></tr>
+  </table>
+  <h3>Cómo calcula</h3>
+  <p style="margin:2px 0">Las integrales se calculan numéricamente, con sumas muy finas del tipo de las de Riemann. La pendiente de <i>F</i> se mide sobre su gráfica. En la Exploración 4, la fórmula de <i>G</i> se compara con las sumas de Riemann.</p>
+  <h3>Enlaces directos</h3>
+  <p style="margin:2px 0">Cada exploración tiene su propia función. <code>TFC.html#s2</code> abre la Exploración 2; <code>TFC.html?f=x2#s1</code> abre la Exploración 1 con <i>t</i>² (<code>f</code> = x2, sen, cos, exp, cub, escalon).</p>
+  <p style="margin:12px 0 0;text-align:right"><button class="btn" id="helpClose">Cerrar</button></p>
+</div></div>
+
+<noscript><p style="padding:20px">Este laboratorio necesita JavaScript.</p></noscript>
+
+<script>
+(function(){
+'use strict';
+
+/* =====================================================================
+   Utilidades DOM / SVG
+   ===================================================================== */
+const NS = 'http://www.w3.org/2000/svg';
+const $  = (s, r) => (r || document).querySelector(s);
+const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+const C = { azul:'#2B5186', cobre:'#A9531F', verde:'#2E7D4F', borde:'#536472', alerta:'#B3261E', agua:'#D3ECF5', ink:'#1C2733' };
+let UID = 0;
+
+function el(tag, at, parent){
+  const e = document.createElementNS(NS, tag);
+  if (at) for (const k in at){ const v = at[k]; if (v !== undefined && v !== null && v !== false) e.setAttribute(k, v); }
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function txt(parent, x, y, s, at){ const t = el('text', Object.assign({x, y}, at || {}), parent); t.textContent = s; return t; }
+
+// Texto con mini-marcado: *cursiva matemática*, _{subíndice}, ^{superíndice}
+function rich(parent, x, y, str, at){
+  const t = el('text', Object.assign({x, y}, at || {}), parent);
+  let it = false, off = 0, prev = null, buf = '';
+  const add = (s, kind) => {
+    if (!s) return;
+    const sc = kind === 'n' ? 1 : 0.7, T = kind === 'sub' ? 0.24 : kind === 'sup' ? -0.36 : 0;
+    const a = {};
+    const ital = kind === 'n' ? it : !/^[0-9−\-]/.test(s);
+    if (ital) a['class'] = 'v';
+    if (kind !== 'n') a['font-size'] = '70%';
+    if (Math.abs(T - off) > 1e-9) a.dy = ((T - off) / sc).toFixed(3) + 'em';
+    if (kind !== 'n' && prev && prev.kind !== kind) a.dx = (-0.56 * prev.len).toFixed(2) + 'em';
+    el('tspan', a, t).textContent = s;
+    off = T; prev = kind === 'n' ? null : { kind, len: s.length };
+  };
+  for (let i = 0; i < str.length; i++){
+    const c = str[i];
+    if (c === '*'){ add(buf, 'n'); buf = ''; it = !it; continue; }
+    if ((c === '_' || c === '^') && str[i + 1] === '{'){
+      add(buf, 'n'); buf = '';
+      const j = str.indexOf('}', i + 2);
+      add(str.slice(i + 2, j), c === '_' ? 'sub' : 'sup'); i = j; continue;
+    }
+    buf += c;
+  }
+  add(buf, 'n');
+  return t;
+}
+
+/* =====================================================================
+   Formato numérico (coma decimal, como en las láminas)
+   ===================================================================== */
+function fmt(v, d){
+  if (v === null || v === undefined || Number.isNaN(v)) return '—';
+  if (!isFinite(v)) return v > 0 ? '∞' : '−∞';
+  if (Math.abs(v) < 0.5 * Math.pow(10, -d)) v = 0;
+  return v.toFixed(d).replace('-', '−').replace('.', ',');
+}
+function niceStep(range, n){
+  const s0 = range / n, mag = Math.pow(10, Math.floor(Math.log10(s0))), r = s0 / mag;
+  return (r < 1.5 ? 1 : r < 3 ? 2 : r < 7 ? 5 : 10) * mag;
+}
+function niceTicks(a, b, n){
+  const st = niceStep(b - a, n), dec = Math.max(0, -Math.floor(Math.log10(st) + 1e-9)), out = [];
+  for (let v = Math.ceil(a / st - 1e-9) * st; v <= b + 1e-9 * Math.abs(b || 1); v += st){
+    const w = Math.abs(v) < st * 1e-6 ? 0 : v;
+    out.push({ v: w, s: fmt(w, dec) });
+  }
+  return out;
+}
+const decOf = h => Math.max(0, -Math.floor(Math.log10(h) + 1e-9));
+
+/* =====================================================================
+   Funciones de ejemplo
+   ===================================================================== */
+const PI_T = [[-Math.PI,'−π'],[-Math.PI/2,'−π/2'],[0,'0'],[Math.PI/2,'π/2'],[Math.PI,'π'],[1.5*Math.PI,'3π/2'],[2*Math.PI,'2π']].map(([v, s]) => ({v, s}));
+
+// sN = valores iniciales de cada exploración (s2 reproduce la lámina 2: a = 0,42, x = 1, h = 0,28)
+const FUNCS = {
+  x2:  { f: t => t * t, G: t => t * t * t / 3, Gname: '*x*³/3', dom: [-2, 2], L: 1,
+         s1: {a: 0, x: 1.5}, s2: {a: 0.42, x: 1, h: 0.28}, s3: {a: 0, x: 1}, s4: {a: 0, b: 1.5} },
+  sen: { f: Math.sin, G: t => -Math.cos(t), Gname: '−cos *x*', dom: [-Math.PI, 2 * Math.PI], L: 1.2, xticks: PI_T,
+         s1: {a: 0, x: 0}, s2: {a: 0.3, x: 1, h: 0.3}, s3: {a: 0, x: 1}, s4: {a: 0, b: Math.PI} },
+  cos: { f: Math.cos, G: Math.sin, Gname: 'sen *x*', dom: [-Math.PI, 2 * Math.PI], L: 1.2, xticks: PI_T,
+         s1: {a: 0, x: 2.5}, s2: {a: 0, x: 1, h: 0.3}, s3: {a: 0, x: 1}, s4: {a: 0, b: Math.PI / 2} },
+  exp: { f: t => Math.exp(t) - 1, G: t => Math.exp(t) - t, Gname: '*e*^{x} − *x*', dom: [-1.5, 2.2], L: 0.8,
+         s1: {a: 0, x: 1.5}, s2: {a: 0.2, x: 1, h: 0.25}, s3: {a: 0, x: 1}, s4: {a: 0, b: 1.5} },
+  cub: { f: t => t * t * t - t, G: t => t * t * t * t / 4 - t * t / 2, Gname: '*x*⁴/4 − *x*²/2', dom: [-1.6, 1.6], L: 0.7,
+         s1: {a: -1.5, x: 1.3}, s2: {a: -0.2, x: 0.5, h: 0.25}, s3: {a: 0, x: 0.4}, s4: {a: -1, b: 1.5} },
+  escalon: { f: t => (t < 1 ? 0 : 1), G: t => Math.max(t - 1, 0), Gname: 'máx(*x* − 1, 0)', dom: [-0.5, 2.5], L: 0.8,
+         breaks: [1], disc: true,
+         s1: {a: 0, x: 2}, s2: {a: 0, x: 1, h: 0.28}, s3: {a: 0, x: 1}, s4: {a: 0, b: 2} }
+};
+// Contraejemplo de la Exploración 4: ∫_{-1}^{1} dt/t²
+const TRAP = { f: t => 1 / (t * t), G: t => -1 / t, Gname: '−1/*x*', dom: [-2, 2], L: 0.5, breaks: [0], trap: true,
+               _yr: [-0.6, 10], _Gr: [-5, 5], _Cs: 1, _ok: true };
+
+const fUof = fn => fn.fU || 1, FUof = fn => fn.FU || 1;
+const decf = fn => fn.fU ? 3 : 4, decF = fn => fn.FU ? 2 : 4;
+const uf = fn => fn.fUl ? ` (${fn.fUl})` : '', uF = fn => fn.FUl ? ` (${fn.FUl})` : '';
+const fx = (fn, v) => fmt(v, 2);
+const stepOf = fn => fn.step || niceStep(fn.dom[1] - fn.dom[0], 1000);
+function rangeX(inp, fn){
+  const st = stepOf(fn);
+  inp.step = st;
+  inp.min = (Math.ceil(fn.dom[0] / st - 1e-9) * st).toFixed(6);
+  inp.max = (Math.floor(fn.dom[1] / st + 1e-9) * st).toFixed(6);
+}
+const clampTo = (inp, v) => Math.max(parseFloat(inp.min), Math.min(parseFloat(inp.max), v));
+
+/* =====================================================================
+   Cálculo numérico: aquí NO se usa la antiderivada G
+   ===================================================================== */
+const GX = [-0.9061798459386640, -0.5384693101056831, 0, 0.5384693101056831, 0.9061798459386640];
+const GW = [ 0.2369268850561891,  0.4786286704993665, 0.5688888888888889, 0.4786286704993665, 0.2369268850561891];
+function gl(f, u, v){ const c = (u + v) / 2, r = (v - u) / 2; let s = 0; for (let i = 0; i < 5; i++) s += GW[i] * f(c + r * GX[i]); return s * r; }
+function integ(fn, u, v, m){
+  if (u === v) return 0;
+  if (u > v) return -integ(fn, v, u, m);
+  m = m || 4;
+  const pts = [u]; (fn.breaks || []).forEach(b => { if (b > u && b < v) pts.push(b); }); pts.push(v);
+  let s = 0;
+  for (let k = 0; k + 1 < pts.length; k++){
+    const p = pts[k], q = pts[k + 1], d = (q - p) / m;
+    for (let i = 0; i < m; i++) s += gl(fn.f, p + i * d, p + (i + 1) * d);
+  }
+  return s;
+}
+function ensure(fn){
+  if (fn._ok) return;
+  const [d0, d1] = fn.dom, N = 1200, dt = (d1 - d0) / N, I = new Float64Array(N + 1);
+  for (let k = 0; k < N; k++) I[k + 1] = I[k] + integ(fn, d0 + k * dt, d0 + (k + 1) * dt, 2);
+  fn._I = { I, N, d0, dt };
+  let mn = Infinity, mx = -Infinity; for (const v of I){ if (v < mn) mn = v; if (v > mx) mx = v; }
+  fn._Imin = mn; fn._Imax = mx;
+  const fU = fUof(fn), FU = FUof(fn);
+  let a = 0, b = 0, gmin = Infinity, gmax = -Infinity;
+  for (let k = 0; k <= 900; k++){
+    const t = d0 + (d1 - d0) * k / 900, v = fn.f(t) / fU, g = fn.G(t) / FU;
+    if (isFinite(v)){ a = Math.min(a, v); b = Math.max(b, v); }
+    if (isFinite(g)){ gmin = Math.min(gmin, g); gmax = Math.max(gmax, g); }
+  }
+  fn._yr = padRange([a, b]);
+  fn._fmax = Math.max(Math.abs(a), Math.abs(b)) * fU || 1;
+  fn._Gr = [gmin, gmax]; fn._Cs = niceStep((gmax - gmin) || 1, 4);
+  fn._zeros = fn.disc ? [] : findZeros(fn);
+  fn._ok = true;
+}
+function Iat(fn, x){                     // ∫_{dom0}^{x} f, por tabla acumulada + cuadratura del último trozo
+  const { I, N, d0, dt } = fn._I;
+  let k = Math.floor((x - d0) / dt); if (k < 0) k = 0; if (k > N - 1) k = N - 1;
+  return I[k] + integ(fn, d0 + k * dt, x, 2);
+}
+function padRange(r, top, bot){
+  let [a, b] = r; a = Math.min(a, 0); b = Math.max(b, 0);
+  const s = (b - a) || 1; top = top ?? 0.12; bot = bot ?? 0.08;
+  return [a - (a < 0 ? bot * s : 0.05 * s), b + (b > 0 ? top * s : 0.05 * s)];
+}
+function findZeros(fn){
+  const [d0, d1] = fn.dom, N = 4000, dt = (d1 - d0) / N, tol = 1e-12 * fn._fmax, out = [], vals = [];
+  let lastS = 0, lastT = d0;
+  for (let k = 0; k <= N; k++){
+    const t = d0 + k * dt, v = fn.f(t); vals.push(v);
+    const s = Math.abs(v) <= tol ? 0 : Math.sign(v);
+    if (s !== 0){
+      if (lastS !== 0 && s !== lastS){
+        let lo = lastT, hi = t, flo = fn.f(lo);
+        for (let i = 0; i < 70; i++){ const mid = (lo + hi) / 2, fm = fn.f(mid); if (Math.sign(fm) === Math.sign(flo)){ lo = mid; flo = fm; } else hi = mid; }
+        out.push({ t: (lo + hi) / 2, type: lastS < 0 ? 'min' : 'max' });
+      }
+      lastS = s; lastT = t;
+    }
+  }
+  const tolT = 2e-3 * fn._fmax;
+  for (let k = 1; k < N; k++){
+    const a = Math.abs(vals[k]);
+    if (a < tolT && a <= Math.abs(vals[k - 1]) && a <= Math.abs(vals[k + 1]) && vals[k - 1] !== 0 && Math.sign(vals[k - 1]) === Math.sign(vals[k + 1])){
+      const t = d0 + k * dt;
+      if (!out.some(z => Math.abs(z.t - t) < 0.02 * (d1 - d0))) out.push({ t, type: 'touch' });
+    }
+  }
+  return out.sort((p, q) => p.t - q.t);
+}
+
+/* =====================================================================
+   Paneles SVG (dimensionados en píxeles reales: la letra no se encoge)
+   ===================================================================== */
+function frame(div, o){
+  const W = Math.max(60, div.clientWidth), H = Math.max(60, div.clientHeight);
+  let svg = div.querySelector('svg'); if (!svg) svg = el('svg', {}, div);
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  while (svg.firstChild) svg.removeChild(svg.firstChild);
+  const pad = Object.assign({ l: o.yLabels === false ? 30 : 60, r: 18, t: o.title ? 38 : 14, b: o.xTicks ? 34 : 30 }, o.pad || {});
+  const box = { x0: pad.l, y0: pad.t, x1: W - pad.r, y1: H - pad.b };
+  const [a, b] = o.xDom, [c, d] = o.yDom;
+  const xs = v => box.x0 + (v - a) * (box.x1 - box.x0) / (b - a);
+  const ys = v => box.y1 - (v - c) * (box.y1 - box.y0) / (d - c);
+  const xinv = px => a + (px - box.x0) * (b - a) / (box.x1 - box.x0);
+  const defs = el('defs', {}, svg), id = 'c' + (++UID), hid = 'h' + UID;
+  el('rect', { x: box.x0, y: box.y0, width: box.x1 - box.x0, height: box.y1 - box.y0 }, el('clipPath', { id }, defs));
+  const pat = el('pattern', { id: hid, patternUnits: 'userSpaceOnUse', width: 8, height: 8, patternTransform: 'rotate(45)' }, defs);
+  el('rect', { width: 8, height: 8, fill: 'rgba(43,81,134,.07)' }, pat);
+  el('line', { x1: 0, y1: 0, x2: 0, y2: 8, stroke: C.azul, 'stroke-width': 2, 'stroke-opacity': .5 }, pat);
+  const patC = el('pattern', { id: hid + 'c', patternUnits: 'userSpaceOnUse', width: 7, height: 7, patternTransform: 'rotate(-45)' }, defs);
+  el('rect', { width: 7, height: 7, fill: '#fff' }, patC);
+  el('line', { x1: 0, y1: 0, x2: 0, y2: 7, stroke: C.cobre, 'stroke-width': 2, 'stroke-opacity': .7 }, patC);
+  const P = { svg, W, H, box, xs, ys, xinv, xDom: o.xDom, yDom: o.yDom, fn: o.fn, hatch: `url(#${hid})`, hatchC: `url(#${hid}c)`,
+    gGrid: el('g', {}, svg), gBack: el('g', { 'clip-path': `url(#${id})` }, svg), gAx: el('g', {}, svg),
+    gData: el('g', { 'clip-path': `url(#${id})` }, svg), gTop: el('g', {}, svg) };
+  P.y0 = (c <= 0 && d >= 0) ? ys(0) : box.y1;
+  if (o.title) rich(P.gTop, box.x0, 24, o.title, { class: 'ttl', fill: o.titleColor || C.ink });
+  return P;
+}
+function axes(P, o){
+  o = o || {};
+  const { box, xs, ys } = P, [c, d] = P.yDom;
+  const nY = Math.max(3, Math.round((box.y1 - box.y0) / 55));
+  niceTicks(c, d, nY).forEach(({ v, s }) => {
+    const Y = ys(v); if (Y < box.y0 - 1 || Y > box.y1 + 1) return;
+    el('line', { x1: box.x0, x2: box.x1, y1: Y, y2: Y, class: 'grid' }, P.gGrid);
+    if (o.yLabels !== false) txt(P.gAx, box.x0 - 8, Y + 4.5, s, { class: 'tick', 'text-anchor': 'end' });
+  });
+  el('line', { x1: box.x0, x2: box.x0, y1: box.y0, y2: box.y1, class: 'axis' }, P.gAx);
+  if (c <= 0 && d >= 0) el('line', { x1: box.x0, x2: box.x1, y1: ys(0), y2: ys(0), class: 'axis0' }, P.gAx);
+  else el('line', { x1: box.x0, x2: box.x1, y1: box.y1, y2: box.y1, class: 'axis' }, P.gAx);
+  if (o.xTicks && !(o.xTicks === 'auto' && P.y0 > box.y1 - 34)){
+    const fn = P.fn;
+    const list = (fn && fn.xticks) ? fn.xticks : niceTicks(P.xDom[0], P.xDom[1], Math.max(4, Math.round((box.x1 - box.x0) / 130)));
+    list.forEach(tk => {
+      if (tk.v < P.xDom[0] - 1e-9 || tk.v > P.xDom[1] + 1e-9) return;
+      const X = xs(tk.v);
+      if (tk.tick !== false) el('line', { x1: X, x2: X, y1: box.y1, y2: box.y1 + 5, class: 'axis' }, P.gAx);
+      if (tk.s) txt(P.gAx, X, box.y1 + 20, tk.s, { class: 'tick', 'text-anchor': 'middle' });
+    });
+  }
+}
+function samples(fn, u, v, n){
+  const br = ((fn && fn.breaks) || []).filter(b => b > u && b < v), ed = [u, ...br, v], out = [], eps = (v - u) * 1e-7;
+  for (let k = 0; k + 1 < ed.length; k++){
+    const p = ed[k], q = ed[k + 1], m = Math.max(2, Math.round(n * (q - p) / (v - u))), seg = [];
+    for (let i = 0; i <= m; i++){
+      let t = p + (q - p) * i / m;
+      if (i === 0 && k > 0) t += eps;
+      if (i === m && k + 1 < ed.length - 1) t -= eps;
+      seg.push(t);
+    }
+    out.push(seg);
+  }
+  return out;
+}
+function pathOf(P, g, fn, u, v, n){
+  let d = '';
+  for (const seg of samples(fn, u, v, n)){
+    let pen = false;
+    for (const t of seg){
+      const y = g(t); if (!isFinite(y)){ pen = false; continue; }
+      const Y = Math.max(-1e5, Math.min(1e5, P.ys(y)));
+      d += (pen ? 'L' : 'M') + P.xs(t).toFixed(2) + ' ' + Y.toFixed(2); pen = true;
+    }
+  }
+  return d;
+}
+function curve(P, g, fn, dom, at, layer){
+  const n = Math.max(40, Math.round((P.xs(dom[1]) - P.xs(dom[0])) / 1.5));
+  return el('path', Object.assign({ d: pathOf(P, g, fn, dom[0], dom[1], n), fill: 'none' }, at), layer || P.gData);
+}
+function areaPaths(P, g, fn, u, v){
+  if (!(v > u)) return { pos: '', neg: '' };
+  const ts = [].concat(...samples(fn, u, v, Math.max(8, Math.round((P.xs(v) - P.xs(u)) / 1.5))));
+  const cap = (P.yDom[1] - P.yDom[0]) * 6, Z = P.ys(0).toFixed(2);
+  let pos = 'M' + P.xs(ts[0]).toFixed(2) + ' ' + Z, neg = pos;
+  for (const t of ts){
+    let y = g(t); if (!isFinite(y)) y = y > 0 ? cap : -cap; y = Math.max(-cap, Math.min(cap, y));
+    const X = P.xs(t).toFixed(2);
+    pos += 'L' + X + ' ' + P.ys(Math.max(0, y)).toFixed(2);
+    neg += 'L' + X + ' ' + P.ys(Math.min(0, y)).toFixed(2);
+  }
+  const end = 'L' + P.xs(ts[ts.length - 1]).toFixed(2) + ' ' + Z + 'Z';
+  return { pos: pos + end, neg: neg + end };
+}
+function signedArea(P, g, fn, u, v, posFill){
+  const ap = areaPaths(P, g, fn, u, v);
+  if (ap.pos) el('path', { d: ap.pos, fill: posFill }, P.gBack);
+  if (ap.neg) el('path', { d: ap.neg, fill: P.hatch }, P.gBack);
+}
+function bar(P, t0, t1, v, dense, posFill){
+  const X0 = P.xs(Math.min(t0, t1)), X1 = P.xs(Math.max(t0, t1));
+  const cap = (P.yDom[1] - P.yDom[0]) * 6; if (!isFinite(v)) v = cap; v = Math.max(-cap, Math.min(cap, v));
+  const yA = P.ys(Math.max(0, v)), yB = P.ys(Math.min(0, v));
+  el('rect', { x: X0, y: yA, width: Math.max(.6, X1 - X0), height: Math.max(0, yB - yA),
+    fill: v >= 0 ? (posFill || 'rgba(43,81,134,.22)') : P.hatch,
+    stroke: dense ? 'none' : C.azul, 'stroke-width': 1.1, 'stroke-opacity': .75 }, P.gBack);
+}
+function cursor(P, x){ const X = P.xs(x); el('line', { x1: X, x2: X, y1: P.box.y0, y2: P.box.y1, class: 'cursor' }, P.gBack); }
+function inBoxY(P, Y){ return Y >= P.box.y0 - 3 && Y <= P.box.y1 + 3; }
+function dot(P, x, y, c, r, open){
+  const X = P.xs(x), Y = P.ys(y); if (!isFinite(Y) || !inBoxY(P, Y)) return;
+  el('circle', { cx: X, cy: Y, r: r || 6, fill: open ? '#fff' : c, stroke: open ? c : '#fff', 'stroke-width': open ? 2.2 : 1.5 }, P.gTop);
+}
+function mark(P, v, label, color){
+  if (v < P.xDom[0] || v > P.xDom[1]) return;
+  const X = P.xs(v), Y = P.y0;
+  el('line', { x1: X, x2: X, y1: Y - 5, y2: Y + 5, stroke: color, 'stroke-width': 1.8 }, P.gTop);
+  rich(P.gTop, X, Y + 21, label, { class: 'mk halo', 'text-anchor': 'middle', fill: color });
+}
+function rectOutline(P, lo, hi, h, color, w){
+  const X0 = P.xs(lo), X1 = P.xs(hi), Ya = P.ys(Math.max(0, h)), Yb = P.ys(Math.min(0, h));
+  el('rect', { x: X0, y: Ya, width: Math.max(0, X1 - X0), height: Math.max(0, Yb - Ya), fill: 'none', stroke: color, 'stroke-width': w || 2 }, P.gData);
+}
+
+// Discontinuidades de salto: punto lleno = valor de f, punto vacío = el otro límite lateral
+function jumps(P, fn, g){
+  (fn.breaks || []).forEach(b => {
+    if (b <= P.xDom[0] || b >= P.xDom[1]) return;
+    const e = (P.xDom[1] - P.xDom[0]) * 1e-9, vl = g(b - e), vr = g(b + e), v = g(b);
+    if (!isFinite(vl) || !isFinite(vr) || !isFinite(v)) return;
+    const other = Math.abs(v - vl) < Math.abs(v - vr) ? vr : vl;
+    dot(P, b, other, C.azul, 4.5, true); dot(P, b, v, C.azul, 4.5);
+  });
+}
+
+/* =====================================================================
+   Secciones
+   ===================================================================== */
+const NLIST = [1,2,3,4,5,6,8,10,12,16,20,25,32,40,50,64,80,100,128,160,200,256];
+const SECS = {}, ORDER = ['s1', 's2', 's3', 's4'];
+const FK = { s1: 'sen', s2: 'x2', s3: 'x2', s4: 'x2' };   // función de cada exploración
+let cur = 's1';
+
+const anim = {
+  sec: null, id: 0,
+  stop(){ if (this.id) cancelAnimationFrame(this.id); this.id = 0; const s = this.sec; this.sec = null; if (s) s.setPlaying(false); },
+  run(S, dur, step){
+    this.stop(); this.sec = S; S.setPlaying(true);
+    const t0 = performance.now();
+    const loop = now => {
+      if (this.sec !== S) return;
+      const k = Math.min(1, (now - t0) / Math.max(1, dur));
+      step(k); S.sync(); S.draw();
+      if (k < 1) this.id = requestAnimationFrame(loop); else { this.id = 0; this.sec = null; S.setPlaying(false); }
+    };
+    this.id = requestAnimationFrame(loop);
+  }
+};
+
+function makeSec(id, spec){
+  const root = document.getElementById(id);
+  const S = { id, root, spec, p: {}, panels: {}, inputs: {}, outs: {}, ro: {}, P: {}, raf: 0 };
+  $$('.panel', root).forEach(d => S.panels[d.dataset.p] = d);
+  $$('[data-o]', root).forEach(e => S.outs[e.dataset.o] = e);
+  $$('[data-r]', root).forEach(e => S.ro[e.dataset.r] = e);
+  $$('[data-k]', root).forEach(e => {
+    S.inputs[e.dataset.k] = e;
+    e.addEventListener('input', () => {
+      anim.stop();
+      S.p[e.dataset.k] = e.type === 'checkbox' ? e.checked : parseFloat(e.value);
+      S.refresh();
+    });
+  });
+  $$('[data-act]', root).forEach(b => b.addEventListener('click', () => {
+    const a = b.dataset.act;
+    if (a === 'reset'){ anim.stop(); S.reset(); }
+    else if (a === 'play') S.toggle();
+    else if (spec.act){ spec.act(S, a); S.refresh(); }
+  }));
+  S.playBtn = $('[data-act="play"]', root);
+  S.setPlaying = on => { if (!S.playBtn) return; S.playBtn.classList.toggle('playing', on); S.playBtn.textContent = on ? '❚❚ Pausa' : S.playBtn.dataset.label; };
+  S.sync = () => {
+    for (const k in S.inputs){
+      const e = S.inputs[k]; if (!(k in S.p)) continue;
+      if (e.type === 'checkbox') e.checked = !!S.p[k]; else e.value = S.p[k];
+    }
+  };
+  S.fn = () => FUNCS[FK[id]];
+  S.reset = () => { S.p = spec.defaults(S.fn()); spec.configure(S, S.fn()); S.sync(); S.refresh(); };
+  S.refresh = () => { if (S.raf) return; S.raf = requestAnimationFrame(() => { S.raf = 0; S.draw(); }); };
+  S.draw = () => {
+    if (!root.classList.contains('active')) return;
+    $$('[data-show]', root).forEach(e => { e.style.display = S.p[e.dataset.show] ? '' : 'none'; });
+    const fn = S.fn();
+    $$('[data-u="f"]', root).forEach(e => e.textContent = fn.fUl ? '· ' + fn.fUl : '');
+    $$('[data-u="F"]', root).forEach(e => e.textContent = fn.FUl ? '· ' + fn.FUl : '');
+    spec.render(S, fn);
+  };
+  S.toggle = () => { if (anim.sec === S){ anim.stop(); return; } spec.play(S, S.fn()); };
+  const hb = $('.hintbtn', root), hp = $('.hints', root);
+  if (hb && hp){ hb.addEventListener('click', e => { e.stopPropagation(); hp.classList.toggle('open'); }); hp.addEventListener('click', e => e.stopPropagation()); }
+  if (spec.init) spec.init(S);
+  SECS[id] = S;
+  return S;
+}
+// Arrastrar sobre un panel para mover x
+function dragOn(S, name, onX){
+  const div = S.panels[name]; let on = false;
+  const go = e => {
+    const P = S.P[name]; if (!P) return;
+    const r = div.getBoundingClientRect();
+    onX(P.xinv((e.clientX - r.left) * (P.W / r.width)), P);
+    S.sync(); S.refresh();
+  };
+  div.addEventListener('pointerdown', e => { on = true; try { div.setPointerCapture(e.pointerId); } catch (_){ } anim.stop(); go(e); });
+  div.addEventListener('pointermove', e => { if (on) go(e); });
+  const end = () => { on = false; };
+  div.addEventListener('pointerup', end); div.addEventListener('pointercancel', end);
+}
+function setNI(S){ const e = S.inputs.ni; e.min = 0; e.max = NLIST.length - 1; e.step = 1; }
+
+/* ---------------------------------------------------------------------
+   Exploración 1 · Acumular
+   --------------------------------------------------------------------- */
+makeSec('s1', {
+  defaults: fn => ({ x: fn.s1.x, a: fn.s1.a, riem: false, ni: 6 }),
+  configure(S, fn){ rangeX(S.inputs.x, fn); rangeX(S.inputs.a, fn); setNI(S); },
+  init(S){ ['top', 'bot'].forEach(nm => dragOn(S, nm, x => { S.p.x = clampTo(S.inputs.x, x); })); },
+  play(S, fn){
+    const p = S.p, end = fn.dom[1], span = end - fn.dom[0];
+    const start = (p.x >= end - 1e-3 * span || p.x < p.a) ? p.a : p.x;
+    if (end - start < 1e-9) return;
+    anim.run(S, 9000 * (end - start) / span, k => { p.x = start + (end - start) * k; });
+  },
+  render(S, fn){
+    ensure(fn);
+    const p = S.p, fU = fUof(fn), FU = FUof(fn);
+    const fD = t => fn.f(t) / fU, Ia = Iat(fn, p.a), FD = t => (Iat(fn, t) - Ia) / FU;
+    const lo = Math.min(p.a, p.x), hi = Math.max(p.a, p.x), n = NLIST[p.ni];
+
+    // f y el área con signo entre a y x
+    const T = S.P.top = frame(S.panels.top, { fn, xDom: fn.dom, yDom: fn._yr, title: '*f*(*t*)', xTicks: true });
+    axes(T, { xTicks: 'auto' });
+    if (p.riem){
+      const d = (p.x - p.a) / n;
+      for (let i = 0; i < n; i++) bar(T, p.a + i * d, p.a + (i + 1) * d, fD(p.a + i * d), n > 90);
+      signedArea(T, fD, fn, lo, hi, 'rgba(211,236,245,.55)');
+    } else signedArea(T, fD, fn, lo, hi, '#CFE7F3');
+    curve(T, fD, fn, fn.dom, { class: 'fC' });
+    jumps(T, fn, fD);
+    cursor(T, p.x);
+    mark(T, p.a, '*a*', C.borde); mark(T, p.x, '*x*', C.azul);
+    dot(T, p.x, fD(p.x), C.azul);
+
+    // F: se dibuja solo lo ya acumulado (la función "se forma")
+    const yF = padRange([(fn._Imin - Ia) / FU, (fn._Imax - Ia) / FU]);
+    const B = S.P.bot = frame(S.panels.bot, { fn, xDom: fn.dom, yDom: yF, xTicks: true,
+      title: '*F*(*x*)' });
+    axes(B, { xTicks: true });
+    if (hi > lo) curve(B, FD, null, [lo, hi], { class: 'FC' });
+    let S_n = 0;
+    if (p.riem){
+      const d = (p.x - p.a) / n; let pts = [[p.a, 0]];
+      for (let i = 0; i < n; i++){ S_n += fn.f(p.a + i * d) * d; pts.push([p.a + (i + 1) * d, S_n / FU]); }
+      el('path', { d: pts.map((q, i) => (i ? 'L' : 'M') + B.xs(q[0]).toFixed(2) + ' ' + B.ys(q[1]).toFixed(2)).join(''),
+        fill: 'none', stroke: C.azul, 'stroke-width': 2, 'stroke-dasharray': '6 4' }, B.gData);
+      if (n <= 40) pts.forEach(q => el('circle', { cx: B.xs(q[0]), cy: B.ys(q[1]), r: 3, fill: C.azul }, B.gData));
+    }
+    cursor(B, p.x);
+    const Fx = FD(p.x);
+    el('line', { x1: B.box.x0, x2: B.xs(p.x), y1: B.ys(Fx), y2: B.ys(Fx), class: 'guide' }, B.gBack);
+    dot(B, p.a, 0, C.cobre, 5, true); dot(B, p.x, Fx, C.cobre);
+
+    S.outs.x.textContent = fx(fn, p.x); S.outs.a.textContent = fx(fn, p.a); S.outs.n.textContent = n;
+    S.ro.F.textContent = fmt(Fx, decF(fn));
+    S.ro.f.textContent = fmt(fD(p.x), decf(fn));
+    S.ro.S.textContent = fmt(S_n / FU, decF(fn));
+  }
+});
+
+/* ---------------------------------------------------------------------
+   Exploración 2 · Tasa de cambio (reproduce la lámina 2)
+   --------------------------------------------------------------------- */
+const HMIN = 1e-3, HMAX = 0.8;
+const hOf = (fn, u) => fn.L * HMIN * Math.pow(HMAX / HMIN, u);
+const uOf = (fn, h) => Math.log(h / (fn.L * HMIN)) / Math.log(HMAX / HMIN);
+function deltaOf(fn, x, eps){            // mayor δ con |f(t) − f(x)| < ε si |t − x| ≤ δ
+  const st = fn.L * 2e-4, max = fn.L * 1.5, fx0 = fn.f(x);
+  for (let s = st; s <= max; s += st)
+    if (Math.abs(fn.f(x + s) - fx0) >= eps || Math.abs(fn.f(x - s) - fx0) >= eps) return s - st;
+  return max;
+}
+makeSec('s2', {
+  defaults: fn => ({ x: fn.s2.x, a: fn.s2.a, u: uOf(fn, fn.s2.h), sg: 1, eps: false, ei: 0.55 }),
+  configure(S, fn){ rangeX(S.inputs.x, fn); },
+  act(S, a){ anim.stop(); if (a === 'pos') S.p.sg = 1; if (a === 'neg') S.p.sg = -1; },
+  play(S, fn){
+    const p = S.p, u0 = p.u < 0.1 ? uOf(fn, fn.s2.h) : p.u;
+    anim.run(S, 5200 * u0, k => { p.u = u0 * (1 - k); });
+  },
+  render(S, fn){
+    ensure(fn);
+    const p = S.p, L = fn.L, fU = fUof(fn), fD = t => fn.f(t) / fU;
+    const h = p.sg * hOf(fn, p.u), x = p.x, xh = x + h, lo = Math.min(x, xh), hi = Math.max(x, xh);
+    const fx0 = fD(x), q = integ(fn, x, xh, 16) / h / fU;   // área de la franja / base
+
+    // Ventana fija: todo el dominio, para ver la forma de f; solo se desplaza si x + h se sale
+    const base = fn.dom;
+    let w0 = base[0], w1 = base[1];
+    const n0 = lo - 0.12 * L, n1 = hi + 0.12 * L;
+    if (n0 < w0){ const dd = w0 - n0; w0 -= dd; w1 -= dd; }
+    if (n1 > w1){ const dd = n1 - w1; w0 += dd; w1 += dd; }
+    let mn = 0, mx = 0;
+    for (let i = 0; i <= 300; i++){ const v = fD(w0 + (w1 - w0) * i / 300); if (isFinite(v)){ mn = Math.min(mn, v); mx = Math.max(mx, v); } }
+    const yDom = padRange([mn, mx], 0.12, 0.06);
+
+    // ---- panel principal: como la lámina 2
+    const M = frame(S.panels.main, { fn, xDom: [w0, w1], yDom, title: '*f*(*t*)', yLabels: false, pad: { l: 54 } });
+    axes(M, { yLabels: false });
+    if (x > p.a){ const ap = areaPaths(M, fD, fn, Math.max(p.a, w0 - L), x); el('path', { d: ap.pos, fill: C.agua }, M.gBack); el('path', { d: ap.neg, fill: C.agua }, M.gBack); }
+    signedArea(M, fD, fn, lo, hi, 'rgba(169,83,31,.3)');
+    el('line', { x1: M.box.x0, x2: M.xs(x), y1: M.ys(fx0), y2: M.ys(fx0), class: 'guide' }, M.gBack);
+    rectOutline(M, lo, hi, fx0, C.cobre, 2.2);
+    el('line', { x1: M.xs(x), x2: M.xs(x), y1: M.ys(0), y2: M.ys(fx0), stroke: C.azul, 'stroke-width': 2.2 }, M.gData);
+    el('line', { x1: M.xs(xh), x2: M.xs(xh), y1: M.ys(0), y2: M.ys(fD(xh)), stroke: C.cobre, 'stroke-width': 1.8 }, M.gData);
+    curve(M, fD, fn, [w0, w1], { class: 'fC' });
+    jumps(M, fn, fD);
+    dot(M, x, fx0, C.azul);
+    rich(M.gTop, M.box.x0 - 6, M.ys(fx0) + 6, '*f*(*x*)', { class: 'mk halo', 'text-anchor': 'end', fill: C.azul });
+    const rw = M.xs(hi) - M.xs(lo), rh = Math.abs(M.ys(fx0) - M.ys(0));
+    if (rw > 62 && rh > 28) rich(M.gTop, (M.xs(lo) + M.xs(hi)) / 2, (M.ys(fx0) + M.ys(0)) / 2 + 6, '*h*·*f*(*x*)', { class: 'lbl halo', 'text-anchor': 'middle', fill: C.cobre });
+    if (p.a >= w0 && Math.abs(M.xs(p.a) - M.xs(x)) > 28) mark(M, p.a, '*a*', C.borde);
+    mark(M, x, '*x*', C.azul);
+    if (Math.abs(M.xs(xh) - M.xs(x)) > 44) mark(M, xh, '*x* + *h*', C.cobre);
+    txt(M.gTop, M.box.x1 - 2, M.y0 - 8, 't', { class: 'mk v', 'text-anchor': 'end', fill: C.borde });
+
+    // ---- tabla de cocientes, h → 0 por ambos lados
+    const dq = fn.fU ? 4 : 6, hs = fn.tabH || [0.5, 0.1, 0.01, 0.001];
+    const Q = hh => integ(fn, x, x + hh, 16) / hh / fU;
+    const ah = Math.abs(h);
+    let rows = '';
+    hs.forEach(hh => {
+      const near = ah / hh > 0.7 && ah / hh < 1.43;
+      rows += `<tr class="${near ? 'cur' : ''}"><td>${fmt(hh, decOf(hh))}</td><td>${fmt(Q(hh), dq)}</td><td>${fmt(Q(-hh), dq)}</td></tr>`;
+    });
+    S.ro.tabla.innerHTML = `<table><caption>Cociente <span class="frac" style="font-size:12.5px"><span><i>F</i>(<i>x</i>+<i>h</i>) − <i>F</i>(<i>x</i>)</span><span><i>h</i></span></span> en <i>x</i> = ${fx(fn, x)}</caption>
+      <thead><tr><th>|<i>h</i>|</th><th><i>h</i> &gt; 0</th><th><i>h</i> &lt; 0</th></tr></thead><tbody>${rows}</tbody>
+      <tfoot><tr><td><i>f</i>(<i>x</i>)</td><td colspan="2">${fmt(fx0, dq)}</td></tr></tfoot></table>`;
+
+    // ---- lupa: [x, x + h] estirado a lo ancho, misma escala vertical
+    const w = hi - lo, l0 = lo - 0.2 * w, l1 = hi + 0.2 * w;
+    const zoom = ((S.panels.lupa.clientWidth - 48) / (l1 - l0)) / ((M.box.x1 - M.box.x0) / (w1 - w0));
+    const Z = frame(S.panels.lupa, { fn, xDom: [l0, l1], yDom, yLabels: false, pad: { l: 52 },
+      title: `Lupa: la franja ampliada ${zoom >= 10 ? fmt(zoom, 0) : fmt(zoom, 1)} veces` });
+    axes(Z, { yLabels: false });
+    let delta = null;
+    if (p.eps){
+      const span = (fn._yr[1] - fn._yr[0]), e = span * 0.004 * Math.pow(60, p.ei);
+      delta = deltaOf(fn, x, e * fU);
+      el('rect', { x: Z.box.x0, width: Z.box.x1 - Z.box.x0, y: Z.ys(fx0 + e), height: Math.max(0, Z.ys(fx0 - e) - Z.ys(fx0 + e)), fill: 'rgba(46,125,79,.10)' }, Z.gBack);
+      [1, -1].forEach(sg => el('line', { x1: Z.box.x0, x2: Z.box.x1, y1: Z.ys(fx0 + sg * e), y2: Z.ys(fx0 + sg * e), stroke: C.verde, 'stroke-width': 1, 'stroke-dasharray': '3 3' }, Z.gBack));
+      rich(Z.gTop, Z.box.x0 + 6, Z.ys(fx0 + e) - 5, '*f*(*x*) + ε', { class: 'lbl halo', fill: C.verde });
+      S.outs.eps.textContent = fmt(e, e < 0.1 ? 3 : 2);
+      let msg, col;
+      if (delta <= 0){ msg = 'f salta en x: ningún δ sirve'; col = C.alerta; }
+      else if (Math.abs(h) < delta){ msg = `|h| < δ ≈ ${fmt(delta, decOf(delta) + 1)} ⇒ |cociente − f(x)| < ε  ✓`; col = C.verde; }
+      else { msg = `falta |h| < δ ≈ ${fmt(delta, decOf(delta) + 1)}`; col = C.borde; }
+      txt(Z.gTop, Z.box.x1 - 4, Z.box.y0 + 18, msg, { class: 'lblb halo', 'text-anchor': 'end', fill: col });
+    }
+    signedArea(Z, fD, fn, lo, hi, 'rgba(169,83,31,.2)');
+    // exceso: lo que la franja tiene de más (o de menos) respecto al rectángulo
+    // sobrante (lleno) y faltante (rayado) respecto al rectángulo
+    const ts2 = [].concat(...samples(fn, lo, hi, 300)), Y0 = Z.ys(fx0).toFixed(2);
+    let up = 'M' + Z.xs(lo).toFixed(2) + ' ' + Y0, dn = up;
+    ts2.forEach(t => { const v = fD(t), X = Z.xs(t).toFixed(2); up += 'L' + X + ' ' + Z.ys(Math.max(v, fx0)).toFixed(2); dn += 'L' + X + ' ' + Z.ys(Math.min(v, fx0)).toFixed(2); });
+    const close = 'L' + Z.xs(hi).toFixed(2) + ' ' + Y0 + 'Z';
+    el('path', { d: up + close, fill: 'rgba(169,83,31,.55)' }, Z.gBack);
+    el('path', { d: dn + close, fill: Z.hatchC }, Z.gBack);
+    el('line', { x1: Z.box.x0, x2: Z.box.x1, y1: Z.ys(fx0), y2: Z.ys(fx0), stroke: C.azul, 'stroke-width': 1.2, 'stroke-dasharray': '5 4' }, Z.gBack);
+    rectOutline(Z, lo, hi, fx0, C.cobre, 2.4);
+    el('line', { x1: Z.xs(lo), x2: Z.xs(hi), y1: Z.ys(q), y2: Z.ys(q), stroke: C.verde, 'stroke-width': 2.6, 'stroke-dasharray': '8 5' }, Z.gData);
+    curve(Z, fD, fn, [l0, l1], { class: 'fC' });
+    jumps(Z, fn, fD);
+    dot(Z, x, fx0, C.azul, 5);
+    rich(Z.gTop, Z.box.x0 - 6, Z.ys(fx0) + 6, '*f*(*x*)', { class: 'mk halo', 'text-anchor': 'end', fill: C.azul });
+    const yq = Z.ys(q), yf = Z.ys(fx0), sep = Math.abs(yq - yf) < 20 ? (yq < yf ? -10 : 10) : 0;
+    txt(Z.gTop, (Z.xs(lo) + Z.xs(hi)) / 2, yq + (yq < yf ? -8 : 20) + sep, 'altura media = cociente', { class: 'lbl halo', 'text-anchor': 'middle', fill: C.verde });
+    mark(Z, x, '*x*', C.azul); mark(Z, xh, '*x* + *h*', C.cobre);
+
+    $$('.seg button', S.root).forEach(b => b.classList.toggle('on', (b.dataset.act === 'pos') === (p.sg > 0)));
+    S.outs.x.textContent = fx(fn, x);
+    S.outs.h.textContent = 'h = ' + fmt(h, Math.min(6, decOf(Math.abs(h)) + 2));
+    S.ro.q.textContent = fmt(q, dq);
+    S.ro.f.textContent = fmt(fx0, dq);
+    S.ro.d.textContent = fmt(q - fx0, dq);
+  }
+});
+
+/* ---------------------------------------------------------------------
+   Exploración 3 · Altura de f = pendiente de F
+   --------------------------------------------------------------------- */
+makeSec('s3', {
+  defaults: fn => ({ x: fn.s3.x, sig: true }),
+  configure(S, fn){ rangeX(S.inputs.x, fn); },
+  init(S){ ['top', 'bot'].forEach(nm => dragOn(S, nm, x => { S.p.x = clampTo(S.inputs.x, x); })); },
+  play(S, fn){
+    const p = S.p, [d0, d1] = fn.dom, span = d1 - d0;
+    const start = p.x >= d1 - 1e-3 * span ? d0 : p.x;
+    anim.run(S, 9000 * (d1 - start) / span, k => { p.x = start + (d1 - start) * k; });
+  },
+  render(S, fn){
+    ensure(fn);
+    const p = S.p, x = p.x, a = fn.s3.a, fU = fUof(fn), FU = FUof(fn);
+    const fD = t => fn.f(t) / fU, Ia = Iat(fn, a), FD = t => (Iat(fn, t) - Ia) / FU;
+    const [d0, d1] = fn.dom;
+    const T = S.P.top = frame(S.panels.top, { fn, xDom: fn.dom, yDom: padRange([fn._yr[0], fn._yr[1]], 0.1, 0.06), title: '*f*(*t*)', xTicks: true });
+    axes(T, { xTicks: true });
+    const yF = padRange([(fn._Imin - Ia) / FU, (fn._Imax - Ia) / FU], 0.18, 0.12);
+    const B = S.P.bot = frame(S.panels.bot, { fn, xDom: fn.dom, yDom: yF, xTicks: true, title: '*F*(*x*)' });
+    axes(B, { xTicks: true });
+
+    // signo de f ↔ crecimiento de F
+    if (p.sig && !fn.disc){
+      const zs = fn._zeros, cuts = [d0, ...zs.filter(z => z.type !== 'touch').map(z => z.t), d1];
+      for (let i = 0; i + 1 < cuts.length; i++){
+        const u = cuts[i], v = cuts[i + 1];
+        let big = 0; for (let j = 1; j < 40; j++){ const w = fn.f(u + (v - u) * j / 40); if (Math.abs(w) > Math.abs(big)) big = w; }
+        const sgn = Math.sign(big);
+        if (sgn < 0) [T, B].forEach(P => el('rect', { x: P.xs(u), y: P.box.y0, width: P.xs(v) - P.xs(u), height: P.box.y1 - P.box.y0, fill: 'rgba(83,100,114,.08)' }, P.gBack));
+        if (B.xs(v) - B.xs(u) > 70){
+          rich(T.gTop, (T.xs(u) + T.xs(v)) / 2, T.box.y0 + 16, sgn > 0 ? '*f* > 0' : '*f* < 0', { class: 'lblb halo', 'text-anchor': 'middle', fill: C.azul });
+          rich(B.gTop, (B.xs(u) + B.xs(v)) / 2, B.box.y0 + 16, sgn > 0 ? '*F* crece ↗' : '*F* decrece ↘', { class: 'lblb halo', 'text-anchor': 'middle', fill: C.cobre });
+        }
+      }
+      zs.forEach(z => {
+        [T, B].forEach(P => el('line', { x1: P.xs(z.t), x2: P.xs(z.t), y1: P.box.y0, y2: P.box.y1, class: 'zline' }, P.gBack));
+        dot(T, z.t, 0, C.borde, 4, true);
+        const Fz = FD(z.t), lab = (z.type === 'min' ? 'mín' : z.type === 'max' ? 'máx' : 'tangente horizontal, no es extremo');
+        dot(B, z.t, Fz, C.cobre, 4.5, true);
+        txt(B.gTop, B.xs(z.t), B.ys(Fz) + (z.type === 'max' ? 26 : -13), lab, { class: 'lbl halo', 'text-anchor': 'middle', fill: C.cobre });
+      });
+    }
+
+    // altura de f
+    const fx0 = fD(x);
+    curve(T, fD, fn, fn.dom, { class: 'fC' });
+    jumps(T, fn, fD);
+    cursor(T, x);
+    el('line', { x1: T.xs(x), x2: T.xs(x), y1: T.ys(0), y2: T.ys(fx0), stroke: C.azul, 'stroke-width': 5, 'stroke-linecap': 'round', opacity: .55 }, T.gData);
+    dot(T, x, fx0, C.azul, 7);
+    rich(T.gTop, T.xs(x) + (T.xs(x) > T.box.x1 - 125 ? -12 : 12), T.ys(fx0 / 2) + 5, `altura ${fmt(fx0, 2)}`, { class: 'lblb halo', 'text-anchor': T.xs(x) > T.box.x1 - 125 ? 'end' : 'start', fill: C.azul });
+
+    // pendiente de F, medida sobre F (no se usa f(x) para dibujarla)
+    const dlt = fn.L * 1e-5;
+    const sR = (Iat(fn, x + dlt) - Iat(fn, x)) / dlt, sL = (Iat(fn, x) - Iat(fn, x - dlt)) / dlt;
+    const corner = Math.abs(sR - sL) > 1e-3 * fn._fmax;
+    const slope = corner ? null : (Iat(fn, x + dlt) - Iat(fn, x - dlt)) / (2 * dlt);
+    curve(B, FD, null, fn.dom, { class: 'FC' });
+    cursor(B, x);
+    const Fx = FD(x), half = 0.14 * (d1 - d0);
+    if (!corner){
+      const m = slope / FU;
+      el('line', { x1: B.xs(x - half), y1: B.ys(Fx - m * half), x2: B.xs(x + half), y2: B.ys(Fx + m * half), stroke: C.verde, 'stroke-width': 3 }, B.gData);
+      const right = B.xs(x) < B.box.x1 - 135;
+      rich(B.gTop, B.xs(x) + (right ? 14 : -14), B.ys(Fx) + (m > 0 ? 26 : -14), `pendiente ${fmt(slope / fU, 2)}`, { class: 'lblb halo', 'text-anchor': right ? 'start' : 'end', fill: C.verde });
+      S.ro.s.textContent = fmt(slope / fU, decf(fn));
+    } else {
+      [[sL, -1], [sR, 1]].forEach(([s, sg]) => {
+        const m = s / FU;
+        el('line', { x1: B.xs(x), y1: B.ys(Fx), x2: B.xs(x + sg * half), y2: B.ys(Fx + m * sg * half), stroke: C.verde, 'stroke-width': 3 }, B.gData);
+      });
+      rich(B.gTop, B.xs(x), B.ys(Fx) - 18, 'esquina: *F* no es derivable aquí', { class: 'lblb halo', 'text-anchor': 'middle', fill: C.alerta });
+      S.ro.s.textContent = `izq. ${fmt(sL / fU, 2)} · der. ${fmt(sR / fU, 2)}`;
+    }
+    dot(B, x, Fx, C.cobre, 7);
+    S.outs.x.textContent = fx(fn, x);
+    S.ro.f.textContent = fmt(fx0, decf(fn));
+  }
+});
+
+/* ---------------------------------------------------------------------
+   Exploración 4 · Barrow: sumas de Riemann vs. G(b) − G(a)
+   --------------------------------------------------------------------- */
+makeSec('s4', {
+  defaults: fn => ({ a: fn.s4.a, b: fn.s4.b, C: 0, ni: 3, trap: false }),
+  configure(S, fn){
+    ensure(fn);
+    rangeX(S.inputs.a, fn); rangeX(S.inputs.b, fn); setNI(S);
+    const c = S.inputs.C, cs = fn._Cs; c.min = -2 * cs; c.max = 2 * cs; c.step = cs / 20;
+  },
+  init(S){
+    dragOn(S, 'left', x => {
+      if (S.p.trap) return;
+      const k = Math.abs(x - S.p.a) <= Math.abs(x - S.p.b) ? 'a' : 'b';
+      S.p[k] = clampTo(S.inputs[k], x);
+    });
+  },
+  play(S){
+    const p = S.p, i0 = p.ni >= NLIST.length - 1 ? 0 : p.ni, N = NLIST.length - 1;
+    anim.run(S, 380 * (N - i0), k => { p.ni = Math.round(i0 + (N - i0) * k); });
+  },
+  render(S, fn0){
+    const p = S.p, tr = !!p.trap, fn = tr ? TRAP : fn0;
+    ensure(fn);
+    const fU = fUof(fn), FU = FUof(fn), cs = tr ? 1 : fn0._Cs;
+    const a = tr ? -1 : p.a, b = tr ? 1 : p.b;
+    let n = NLIST[p.ni]; if (tr && n % 2) n += 1;        // punto medio nunca en t = 0
+    const Cv = tr ? Math.max(-2, Math.min(2, p.C / (fn0._Cs || 1))) : p.C;
+    const fD = t => fn.f(t) / fU, GD = (t, c) => fn.G(t) / FU + c;
+    ['a', 'b'].forEach(k => { S.inputs[k].disabled = tr; });
+    S.ro.alert.classList.toggle('on', tr);
+
+    // izquierda: área y sumas de Riemann (punto medio)
+    const Lp = S.P.left = frame(S.panels.left, { fn, xDom: fn.dom, yDom: fn._yr, xTicks: true, title: (tr ? '*f*(*t*) = 1/*t*²' : '*f*(*t*)') + uf(fn) });
+    axes(Lp, { xTicks: 'auto' });
+    const lo = Math.min(a, b), hi = Math.max(a, b);
+    signedArea(Lp, fD, fn, lo, hi, 'rgba(43,81,134,.10)');
+    const d = (b - a) / n; let sum = 0;
+    for (let i = 0; i < n; i++){ const tm = a + (i + 0.5) * d, v = fn.f(tm); sum += v * d; bar(Lp, a + i * d, a + (i + 1) * d, v / fU, n > 90); }
+    curve(Lp, fD, fn, fn.dom, { class: 'fC' });
+    jumps(Lp, fn, fD);
+    mark(Lp, a, '*a*', C.borde); mark(Lp, b, '*b*', C.borde);
+
+    // derecha: familia G + C y el salto G(b) − G(a)
+    const Gr = tr ? fn._Gr : fn0._Gr;
+    const yR = padRange([Gr[0] - 2 * cs, Gr[1] + 2 * cs], 0.06, 0.06);
+    const Rp = frame(S.panels.right, { fn, xDom: fn.dom, yDom: yR, xTicks: true, title: `*G*(*x*) = ${fn.Gname} + *C*` + uF(fn) });
+    axes(Rp, { xTicks: true });
+    for (let k = -2; k <= 2; k++) curve(Rp, t => GD(t, k * cs), fn, fn.dom, { class: 'Gfam' });
+    curve(Rp, t => GD(t, Cv), fn, fn.dom, { class: 'FC' });
+    const Ga = GD(a, Cv), Gb = GD(b, Cv), D = (fn.G(b) - fn.G(a)) / FU;
+    [a, b].forEach(v => el('line', { x1: Rp.xs(v), x2: Rp.xs(v), y1: Rp.box.y0, y2: Rp.box.y1, class: 'guide' }, Rp.gBack));
+    const BX = Rp.box.x1 - 26, col = tr ? C.alerta : C.cobre;
+    [Ga, Gb].forEach((g, i) => el('line', { x1: Rp.xs(i ? b : a), x2: BX, y1: Rp.ys(g), y2: Rp.ys(g), stroke: col, 'stroke-width': 1.1, 'stroke-dasharray': '3 3' }, Rp.gData));
+    el('line', { x1: BX, x2: BX, y1: Rp.ys(Ga), y2: Rp.ys(Gb), stroke: col, 'stroke-width': 3.2 }, Rp.gData);
+    [Ga, Gb].forEach(g => el('line', { x1: BX - 7, x2: BX + 7, y1: Rp.ys(g), y2: Rp.ys(g), stroke: col, 'stroke-width': 2.6 }, Rp.gData));
+    dot(Rp, a, Ga, C.cobre); dot(Rp, b, Gb, C.cobre);
+    rich(Rp.gTop, BX - 12, (Rp.ys(Ga) + Rp.ys(Gb)) / 2 + 6, `*G*(*b*) − *G*(*a*) = ${fmt(D, decF(fn))}`, { class: 'lblb halo', 'text-anchor': 'end', fill: col });
+
+    S.outs.a.textContent = tr ? '−1' : fx(fn0, p.a);
+    S.outs.b.textContent = tr ? '1' : fx(fn0, p.b);
+    S.outs.C.textContent = fmt(Cv, 2);
+    S.outs.n.textContent = n;
+    S.ro.S.textContent = fmt(sum / FU, decF(fn));
+    S.ro.D.textContent = fmt(D, decF(fn));
+    S.ro.D.classList.toggle('alerta', tr);
+    S.ro.d.textContent = fmt(sum / FU - D, decF(fn));
+  }
+});
+
+/* =====================================================================
+   Navegación, función global, teclado
+   ===================================================================== */
+function show(id, keepHash){
+  if (!SECS[id]) id = 's1';
+  anim.stop(); cur = id;
+  $$('section.expl').forEach(s => s.classList.toggle('active', s.id === id));
+  $$('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.sec === id));
+  $$('.hints.open').forEach(h => h.classList.remove('open'));
+  if (!keepHash && location.hash !== '#' + id){ try { history.replaceState(null, '', location.pathname + location.search + '#' + id); } catch (_){ location.hash = id; } }
+  $('#funcSel').value = FK[id];
+  SECS[id].draw();
+}
+function setFunc(k){
+  if (!FUNCS[k]) return;
+  FK[cur] = k; $('#funcSel').value = k; anim.stop();
+  SECS[cur].reset();
+}
+$$('#tabs a').forEach(a => a.addEventListener('click', e => { e.preventDefault(); show(a.dataset.sec); }));
+window.addEventListener('hashchange', () => show(location.hash.slice(1), true));
+$('#funcSel').addEventListener('change', e => { setFunc(e.target.value); e.target.blur(); });
+
+function toggleFS(){
+  if (document.fullscreenElement) document.exitFullscreen && document.exitFullscreen();
+  else document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(() => {});
+}
+const help = $('#help');
+const toggleHelp = on => help.classList.toggle('on', on === undefined ? !help.classList.contains('on') : on);
+$('#fsBtn').addEventListener('click', toggleFS);
+$('#helpBtn').addEventListener('click', () => toggleHelp());
+$('#helpClose').addEventListener('click', () => toggleHelp(false));
+help.addEventListener('click', e => { if (e.target === help) toggleHelp(false); });
+document.addEventListener('click', () => $$('.hints.open').forEach(h => h.classList.remove('open')));
+
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const tg = e.target, tag = tg.tagName, inRange = tag === 'INPUT' && tg.type === 'range';
+  const isCheck = tag === 'INPUT' && tg.type === 'checkbox';
+  if (tag === 'SELECT' || tag === 'TEXTAREA' || (tag === 'INPUT' && !inRange && !isCheck)) return;
+  if (e.key === 'Escape'){ toggleHelp(false); $$('.hints.open').forEach(h => h.classList.remove('open')); return; }
+  if (e.key === '?'){ toggleHelp(); e.preventDefault(); return; }
+  if (help.classList.contains('on')) return;
+  const i = ORDER.indexOf(cur);
+  if (e.key >= '1' && e.key <= '4'){ show(ORDER[+e.key - 1]); e.preventDefault(); return; }
+  if (!inRange && (e.key === 'ArrowRight' || e.key === 'PageDown')){ show(ORDER[Math.min(3, i + 1)]); e.preventDefault(); return; }
+  if (!inRange && (e.key === 'ArrowLeft' || e.key === 'PageUp')){ show(ORDER[Math.max(0, i - 1)]); e.preventDefault(); return; }
+  if (e.key === ' '){ if (tag === 'BUTTON' || isCheck) return; SECS[cur].toggle(); e.preventDefault(); return; }
+  if (e.key === 'r' || e.key === 'R'){ anim.stop(); SECS[cur].reset(); return; }
+  if (e.key === 'f' || e.key === 'F'){ toggleFS(); }
+});
+
+if (window.ResizeObserver){ const ro = new ResizeObserver(() => SECS[cur] && SECS[cur].refresh()); ro.observe($('main')); $$('.panel').forEach(d => ro.observe(d)); }
+else window.addEventListener('resize', () => SECS[cur].refresh());
+
+// Arranque: #s1…#s4 elige la exploración; ?f=… cambia la función de esa exploración
+const first = SECS[location.hash.slice(1)] ? location.hash.slice(1) : 's1';
+const q = new URLSearchParams(location.search).get('f');
+if (FUNCS[q]) FK[first] = q;
+Object.values(SECS).forEach(S => S.reset());
+show(first, true);
+})();
+</script>
+</body>
+</html>
